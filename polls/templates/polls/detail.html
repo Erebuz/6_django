@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <title>Details {{ question.id }}</title>
+
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'polls/style.css' %}">
 </head>
 <body>
     <form action="{% url 'polls:vote' question.id %}" method="post">
