@@ -10,6 +10,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "black>=25.11.0",
+    "django-stubs>=5.2.9",
+    "django-stubs-ext>=5.2.9",
     "flake8>=7.3.0",
     "isort>=7.0.0",
     "mypy>=1.19.0",
@@ -44,6 +46,7 @@ addopts = [
 
 [tool.mypy]
 python_version = "3.14"
+plugins = ["mypy_django_plugin.main"]
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -56,3 +59,10 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict = true
+
+[tool.django-stubs]
+django_settings_module = "mysite.settings"
+
+[[tool.mypy.overrides]]
+module = "*.migrations.*"  # Указывается как путь импорта (через точку)
+ignore_errors = true

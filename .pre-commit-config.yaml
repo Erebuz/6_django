@@ -33,6 +33,8 @@ repos:
     - id: mypy
       additional_dependencies:
         - 'types-PyYAML'
+        - "django-stubs"
+        - "django-stubs-ext"
       exclude: ^tests/
 
 -   repo: https://github.com/asottile/pyupgrade
