@@ -1,6 +1,7 @@
 import datetime
 
-from django.test import TestCase
+from django.core.exceptions import ValidationError
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -182,6 +183,73 @@ class QuestionResultsViewTests(TestCase):
         self.assertContains(response, past_question.question_text)
 
 
+class QuestionModelFieldTests(TestCase):
+    def test_question_text_max_length(self):
+        """Test that question_text max_length is 200 characters."""
+        question = Question(question_text="a" * 200, pub_date=timezone.now())
+        question.full_clean()
+
+    def test_question_text_too_long(self):
+        """Test that question_text longer than 200 chars raises ValidationError."""
+        question = Question(question_text="a" * 201, pub_date=timezone.now())
+        with self.assertRaises(ValidationError):
+            question.full_clean()
+
+    def test_choice_text_max_length(self):
+        """Test that choice_text max_length is 200 characters."""
+        question = create_question(question_text="Test", days=0)
+        choice = Choice(question=question, choice_text="a" * 200)
+        choice.full_clean()
+
+    def test_choice_text_too_long(self):
+        """Test that choice_text longer than 200 chars raises ValidationError."""
+        question = create_question(question_text="Test", days=0)
+        choice = Choice(question=question, choice_text="a" * 201)
+        with self.assertRaises(ValidationError):
+            choice.full_clean()
+
+
+class QuestionModelRelationshipTests(TestCase):
+    def test_question_choice_relationship(self):
+        """Test that choices are correctly related to questions."""
+        question = create_question(question_text="Test question", days=0)
+        choice = create_choice(question=question, choice_text="Test choice")
+
+        self.assertEqual(choice.question, question)
+        self.assertIn(choice, question.choice_set.all())
+
+    def test_cascade_delete(self):
+        """Test that choices are deleted when their question is deleted."""
+        question = create_question(question_text="Test question", days=0)
+        choice = create_choice(question=question, choice_text="Test choice")
+
+        question_id = question.id
+        question.delete()
+
+        self.assertFalse(Question.objects.filter(id=question_id).exists())
+        self.assertFalse(Choice.objects.filter(id=choice.id).exists())
+
+
+class QuestionPaginationTests(TestCase):
+    def test_pagination_is_five(self):
+        """Test that only 5 most recent questions are displayed."""
+        # Создаем 10 вопросов
+        for i in range(10):
+            question = create_question(question_text=f"Question {i}", days=-i)
+            create_choice(question=question)
+
+        response = self.client.get(reverse("polls:index"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["latest_question_list"]), 5)
+
+        expected_questions = Question.objects.order_by("-pub_date")[:5]
+        self.assertQuerySetEqual(
+            response.context["latest_question_list"],
+            [q.question_text for q in expected_questions],
+            transform=lambda x: x.question_text,
+        )
+
+
 class VoteViewTests(TestCase):
     def test_vote_for_choice(self):
         """
@@ -251,3 +319,51 @@ class VoteViewTests(TestCase):
 
         self.assertEqual(choice1.votes, 2)
         self.assertEqual(choice2.votes, 1)
+
+
+class QuestionResultsViewAdditionalTests(TestCase):
+    def test_results_view_uses_correct_template(self):
+        """Test that the results view uses the correct template."""
+        question = create_question(question_text="Test question", days=-1)
+        create_choice(question=question)
+
+        response = self.client.get(reverse("polls:results", args=(question.id,)))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "polls/results.html")
+
+    def test_results_view_shows_correct_vote_counts(self):
+        """Test that the results view shows correct vote counts."""
+        question = create_question(question_text="Test question", days=-1)
+        choice1 = create_choice(question=question, choice_text="Choice 1", votes=3)
+        choice2 = create_choice(question=question, choice_text="Choice 2", votes=5)
+
+        response = self.client.get(reverse("polls:results", args=(question.id,)))
+
+        self.assertContains(response, f"{choice1.choice_text} -- {choice1.votes} vote")
+        self.assertContains(response, f"{choice2.choice_text} -- {choice2.votes} votes")
+
+
+class QuestionDetailViewAdditionalTests(TestCase):
+    def test_detail_view_uses_correct_template(self):
+        """Test that the detail view uses the correct template."""
+        question = create_question(question_text="Test question", days=-1)
+        create_choice(question=question)
+
+        response = self.client.get(reverse("polls:detail", args=(question.id,)))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "polls/detail.html")
+
+    def test_detail_view_shows_question_choices(self):
+        """Test that the detail view shows all choices for a question."""
+        question = create_question(question_text="Test question", days=-1)
+        choice1 = create_choice(question=question, choice_text="Choice 1")
+        choice2 = create_choice(question=question, choice_text="Choice 2")
+
+        response = self.client.get(reverse("polls:detail", args=(question.id,)))
+
+        self.assertContains(response, choice1.choice_text)
+        self.assertContains(response, choice2.choice_text)
+
+        self.assertContains(response, "<form")
+        self.assertContains(response, 'type="radio"')
+        self.assertContains(response, 'type="submit"')

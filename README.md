@@ -1,10 +1,14 @@
+## Description
+
+Simple django project for learning
+
 ## Quick start
 
 ### Development server
 
-- **uv sync** - install requirements 
+- **uv sync** - install requirements
 - **make migrate** - create database structure (sqlite in dev)
-- copy **.env.tmpl** and rename to **.env.dev**. Change the fields 
+- copy **.env.tmpl** and rename to **.env.dev**. Change the fields
 - **make run** - start dev-server
 
 ### Additional commands

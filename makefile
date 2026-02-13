@@ -12,4 +12,4 @@ lint:
 	pre-commit run --all-files --color=never
 
 test:
-	uv run manage.py test
+	uv run --env-file .env.dev manage.py test
