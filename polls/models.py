@@ -17,7 +17,6 @@ class Question(models.Model):
         ordering="pub_date",
         description="Published recently?",
     )
-
     def was_published_recently(self) -> bool:
         now = timezone.now()
         return timezone.now() - datetime.timedelta(days=1) <= self.pub_date <= now

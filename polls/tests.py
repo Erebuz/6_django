@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from polls.models import Question, Choice
+from polls.models import Choice, Question
 
 
 def create_question(question_text, days):
@@ -17,11 +17,14 @@ def create_question(question_text, days):
     time = timezone.now() + datetime.timedelta(days=days)
     return Question.objects.create(question_text=question_text, pub_date=time)
 
-def create_choice(question, choice_text='Choice', votes=0):
+
+def create_choice(question, choice_text="Choice", votes=0):
     """
     Create a choice by question with the given `choice_text` and selected "votes" number.
     """
-    return Choice.objects.create(question=question, choice_text=choice_text, votes=votes)
+    return Choice.objects.create(
+        question=question, choice_text=choice_text, votes=votes
+    )
 
 
 class QuestionModelTests(TestCase):
@@ -122,7 +125,7 @@ class QuestionIndexViewTests(TestCase):
         question = create_question(question_text="Question.", days=-1)
         create_choice(question=question)
         response = self.client.get(reverse("polls:index"))
-        self.assertQuerySetEqual(response.context['latest_question_list'], [question])
+        self.assertQuerySetEqual(response.context["latest_question_list"], [question])
 
     def test_with_no_choice_questions(self):
         """
@@ -130,7 +133,8 @@ class QuestionIndexViewTests(TestCase):
         """
         question = create_question(question_text="Question.", days=1)
         response = self.client.get(reverse("polls:index"))
-        self.assertQuerySetEqual(response.context['latest_question_list'], [])
+        self.assertQuerySetEqual(response.context["latest_question_list"], [])
+
 
 class QuestionDetailViewTests(TestCase):
     def test_future_question(self):
