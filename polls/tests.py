@@ -3,6 +3,7 @@ import datetime
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from polls.models import Question, Choice
 
@@ -175,3 +176,74 @@ class QuestionResultsViewTests(TestCase):
         url = reverse("polls:results", args=(past_question.id,))
         response = self.client.get(url)
         self.assertContains(response, past_question.question_text)
+
+
+class VoteViewTests(TestCase):
+    def test_vote_for_choice(self):
+        """
+        Voting for a choice should increase its vote count by 1.
+        """
+        question = create_question(question_text="Test question", days=-1)
+        choice = create_choice(question=question, choice_text="Test choice", votes=0)
+
+        url = reverse("polls:vote", args=(question.id,))
+        response = self.client.post(url, {"choice": choice.id})
+
+        # Check that the vote count was incremented
+        choice.refresh_from_db()
+        self.assertEqual(choice.votes, 1)
+        # Check that we got redirected to the results page
+        self.assertRedirects(response, reverse("polls:results", args=(question.id,)))
+
+    def test_vote_without_choice(self):
+        """
+        Voting without selecting a choice should redisplay the form with an error.
+        """
+        question = create_question(question_text="Test question", days=-1)
+        create_choice(question=question, choice_text="Test choice")
+
+        url = reverse("polls:vote", args=(question.id,))
+        response = self.client.post(url, {})  # No choice selected
+        expected_error = escape("You didn't select a choice.")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, expected_error)
+        self.assertTemplateUsed(response, "polls/detail.html")
+
+    def test_vote_nonexistent_choice(self):
+        """
+        Voting for a non-existent choice should return a 404.
+        """
+        question = create_question(question_text="Test question", days=-1)
+        create_choice(question=question, choice_text="Test choice")
+
+        url = reverse("polls:vote", args=(question.id,))
+        response = self.client.post(url, {"choice": 999})  # Non-existent choice ID
+
+        expected_error = escape("You didn't select a choice.")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, expected_error)
+        self.assertTemplateUsed(response, "polls/detail.html")
+
+    def test_vote_updates_vote_count_correctly(self):
+        """
+        Multiple votes should be counted correctly.
+        """
+        question = create_question(question_text="Test question", days=-1)
+        choice1 = create_choice(question=question, choice_text="Choice 1", votes=0)
+        choice2 = create_choice(question=question, choice_text="Choice 2", votes=0)
+
+        url = reverse("polls:vote", args=(question.id,))
+
+        # Vote for choice1 twice and choice2 once
+        self.client.post(url, {"choice": choice1.id})
+        self.client.post(url, {"choice": choice1.id})
+        self.client.post(url, {"choice": choice2.id})
+
+        # Refresh objects from database
+        choice1.refresh_from_db()
+        choice2.refresh_from_db()
+
+        self.assertEqual(choice1.votes, 2)
+        self.assertEqual(choice2.votes, 1)
