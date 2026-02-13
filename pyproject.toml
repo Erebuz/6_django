@@ -20,6 +20,7 @@ dev = [
 
 [tool.isort]
 profile = "black"
+atomic = true
 line_length = 88
 multi_line_output = 3
 include_trailing_comma = true
@@ -65,4 +66,8 @@ django_settings_module = "mysite.settings"
 
 [[tool.mypy.overrides]]
 module = "*.migrations.*"  # Указывается как путь импорта (через точку)
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "*.tests.*"  # Указывается как путь импорта (через точку)
 ignore_errors = true
