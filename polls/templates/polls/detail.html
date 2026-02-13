@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <title>Details {{ question.id }}</title>
 </head>
 <body>
     <form action="{% url 'polls:vote' question.id %}" method="post">
